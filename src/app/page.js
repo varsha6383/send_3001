@@ -1,99 +1,74 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
 export default function AdminPage() {
   const [users, setUsers] = useState([]);
-  const [message, setMessage] = useState("");
-  const [url, setUrl] = useState("");
-  const [type, setType] = useState("all"); // all | single | multiple
-  const [selectedUser, setSelectedUser] = useState(""); // for single
-  const [selectedUsers, setSelectedUsers] = useState([]); // for multiple
-  const [status, setStatus] = useState("");
+  const [message, setMessage] = useState('');
+  const [url, setUrl] = useState('');
+  const [type, setType] = useState('all'); // all | single | multiple
+  const [selectedUser, setSelectedUser] = useState('');
+  const [selectedUsers, setSelectedUsers] = useState([]);
+  const [status, setStatus] = useState('');
 
-  // 🔹 Fetch all users
+  // Fetch users from backend
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_BACKEND_URL) {
-      console.error("❌ API URL not defined. Check NEXT_PUBLIC_BACKEND_URL");
-      return;
-    }
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+    if (!backendUrl) return;
 
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/user`, { method: "GET" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        console.log("🔹 Users API Response:", data);
-        if (data.success) {
-          setUsers(data.users);
-        } else {
-          console.error("❌ Backend error:", data.error);
-        }
-      })
-      .catch((err) => console.error("❌ Fetch error:", err.message));
+    async function fetchUsers() {
+      try {
+        const res = await fetch(`${backendUrl}/api/user`);
+        const data = await res.json();
+        if (data.success) setUsers(data.users);
+      } catch (err) {
+        console.error('Fetch users error:', err);
+      }
+    }
+    fetchUsers();
   }, []);
 
-  // 🔹 Send notification
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    let body = { type, message, url };
-
-    if (type === "single") {
-      body.userId = selectedUser;
-    } else if (type === "multiple") {
-      body.selectedIds = selectedUsers;
-    }
-
-    try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Server responded with ${res.status}`);
-      }
-
-      const data = await res.json();
-      console.log("🔹 Send API Response:", data);
-
-      if (data.success) {
-        setStatus(`✅ Sent successfully to ${data.tokensSent} users`);
-      } else {
-        setStatus("❌ Error: " + data.error);
-      }
-    } catch (err) {
-      console.error("❌ Request failed:", err);
-      setStatus("❌ Request failed: " + err.message);
-    }
-  };
-
-  // 🔹 Select multiple users
   const handleUserSelect = (e) => {
     const value = e.target.value;
-    if (selectedUsers.includes(value)) {
-      setSelectedUsers(selectedUsers.filter((u) => u !== value));
-    } else {
-      setSelectedUsers([...selectedUsers, value]);
+    setSelectedUsers((prev) =>
+      prev.includes(value) ? prev.filter((u) => u !== value) : [...prev, value]
+    );
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+    if (!backendUrl) return;
+
+    const body = { type, message, url };
+    if (type === 'single') body.userId = selectedUser;
+    if (type === 'multiple') body.selectedIds = selectedUsers;
+
+    try {
+      const res = await fetch(`${backendUrl}/api/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      setStatus(data.success ? `✅ Sent to ${data.tokensSent} users` : `❌ ${data.error}`);
+    } catch (err) {
+      console.error('Send error:', err);
+      setStatus('❌ Request failed');
     }
   };
 
   return (
-    <div style={{ padding: 20 }}>
-      <h1>🚀 Push Notification Admin (3001)</h1>
+    <div className="p-8 max-w-2xl mx-auto bg-white rounded-lg shadow-md">
+      <h1 className="text-2xl font-bold mb-6 text-center">🚀 Push Notification Admin</h1>
 
-      <form
-        onSubmit={handleSubmit}
-        style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 400 }}
-      >
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <textarea
           placeholder="Enter message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           required
+          className="p-3 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
 
         <input
@@ -101,19 +76,26 @@ export default function AdminPage() {
           placeholder="Redirect URL (optional)"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          className="p-3 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
 
-        <select value={type} onChange={(e) => setType(e.target.value)}>
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="p-3 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
           <option value="all">All Users</option>
           <option value="single">Single User</option>
           <option value="multiple">Multiple Users</option>
         </select>
 
-        {type === "single" && (
+        {/* Single user selection */}
+        {type === 'single' && users.length > 0 && (
           <select
             value={selectedUser}
             onChange={(e) => setSelectedUser(e.target.value)}
             required
+            className="p-3 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
           >
             <option value="">-- Select User --</option>
             {users.map((u) => (
@@ -124,27 +106,41 @@ export default function AdminPage() {
           </select>
         )}
 
-        {type === "multiple" && (
-          <div>
-            <p>Select Users:</p>
-            {users.map((u) => (
-              <label key={u._id} style={{ display: "block" }}>
-                <input
-                  type="checkbox"
-                  value={u._id}
-                  checked={selectedUsers.includes(u._id)}
-                  onChange={handleUserSelect}
-                />
-                {u.name}
-              </label>
-            ))}
+        {/* Multiple user selection */}
+        {type === 'multiple' && (
+          <div className="border p-4 rounded-md bg-gray-50">
+            <p className="font-semibold mb-2">Select Users:</p>
+            {users.length === 0 ? (
+              <p className="text-gray-400">Loading users...</p>
+            ) : (
+              users.map((u) => (
+                <label
+                  key={u._id}
+                  className="flex items-center gap-2 mb-2 cursor-pointer hover:bg-gray-100 p-1 rounded"
+                >
+                  <input
+                    type="checkbox"
+                    value={u._id}
+                    checked={selectedUsers.includes(u._id)}
+                    onChange={handleUserSelect}
+                    className="w-4 h-4 accent-blue-500"
+                  />
+                  <span>{u.name}</span>
+                </label>
+              ))
+            )}
           </div>
         )}
 
-        <button type="submit">Send Notification</button>
+        <button
+          type="submit"
+          className="bg-blue-500 text-white py-2 rounded-md hover:bg-blue-600 transition"
+        >
+          Send Notification
+        </button>
       </form>
 
-      {status && <p>{status}</p>}
+      {status && <p className="mt-4 font-medium">{status}</p>}
     </div>
   );
 }
