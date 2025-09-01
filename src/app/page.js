@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 
 export default function AdminPage() {
   const [users, setUsers] = useState([]);
-  const [message, setMessage] = useState("");
-  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [type, setType] = useState("all"); // all | single | multiple
   const [selectedUser, setSelectedUser] = useState(""); // for single
   const [selectedUsers, setSelectedUsers] = useState([]); // for multiple
@@ -13,23 +13,10 @@ export default function AdminPage() {
 
   // 🔹 Fetch all users
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_BACKEND_URL) {
-      console.error("❌ API URL not defined. Check NEXT_PUBLIC_BACKEND_URL");
-      return;
-    }
-
     fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/user`, { method: "GET" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        return res.json();
-      })
+      .then((res) => res.json())
       .then((data) => {
-        console.log("🔹 Users API Response:", data);
-        if (data.success) {
-          setUsers(data.users);
-        } else {
-          console.error("❌ Backend error:", data.error);
-        }
+        if (data.success) setUsers(data.users);
       })
       .catch((err) => console.error("❌ Fetch error:", err.message));
   }, []);
@@ -38,35 +25,30 @@ export default function AdminPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    let body = { type, message, url };
+    let bodyData = { type, title, body };
 
     if (type === "single") {
-      body.userId = selectedUser;
+      bodyData.userId = selectedUser;
     } else if (type === "multiple") {
-      body.selectedIds = selectedUsers;
+      bodyData.userIds = selectedUsers;
     }
 
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(bodyData),
       });
-
-      if (!res.ok) {
-        throw new Error(`Server responded with ${res.status}`);
-      }
 
       const data = await res.json();
       console.log("🔹 Send API Response:", data);
 
       if (data.success) {
-        setStatus(`✅ Sent successfully to ${data.tokensSent} users`);
+        setStatus("✅ Sent successfully!");
       } else {
-        setStatus("❌ Error: " + data.error);
+        setStatus("❌ Error: " + (data.error || data.message));
       }
     } catch (err) {
-      console.error("❌ Request failed:", err);
       setStatus("❌ Request failed: " + err.message);
     }
   };
@@ -74,77 +56,90 @@ export default function AdminPage() {
   // 🔹 Select multiple users
   const handleUserSelect = (e) => {
     const value = e.target.value;
-    if (selectedUsers.includes(value)) {
-      setSelectedUsers(selectedUsers.filter((u) => u !== value));
-    } else {
-      setSelectedUsers([...selectedUsers, value]);
-    }
+    setSelectedUsers((prev) =>
+      prev.includes(value) ? prev.filter((u) => u !== value) : [...prev, value]
+    );
   };
 
   return (
-    <div style={{ padding: 20 }}>
-      <h1>🚀 Push Notification Admin (3001)</h1>
+    <div className="min-h-screen bg-gray-100 p-8">
+      <div className="max-w-xl mx-auto bg-white shadow-lg rounded-2xl p-6">
+        <h1 className="text-2xl font-bold mb-6 text-center">🚀 Push Notification Admin</h1>
 
-      <form
-        onSubmit={handleSubmit}
-        style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 400 }}
-      >
-        <textarea
-          placeholder="Enter message"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          required
-        />
-
-        <input
-          type="text"
-          placeholder="Redirect URL (optional)"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-
-        <select value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="all">All Users</option>
-          <option value="single">Single User</option>
-          <option value="multiple">Multiple Users</option>
-        </select>
-
-        {type === "single" && (
-          <select
-            value={selectedUser}
-            onChange={(e) => setSelectedUser(e.target.value)}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <input
+            type="text"
+            placeholder="Notification Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="border p-2 rounded-md"
             required
+          />
+
+          <textarea
+            placeholder="Notification Body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            className="border p-2 rounded-md"
+            rows={3}
+            required
+          />
+
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+            className="border p-2 rounded-md"
           >
-            <option value="">-- Select User --</option>
-            {users.map((u) => (
-              <option key={u._id} value={u._id}>
-                {u.name}
-              </option>
-            ))}
+            <option value="all">All Users</option>
+            <option value="single">Single User</option>
+            <option value="multiple">Multiple Users</option>
           </select>
+
+          {type === "single" && (
+            <select
+              value={selectedUser}
+              onChange={(e) => setSelectedUser(e.target.value)}
+              className="border p-2 rounded-md"
+              required
+            >
+              <option value="">-- Select User --</option>
+              {users.map((u) => (
+                <option key={u._id} value={u._id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {type === "multiple" && (
+            <div className="border p-3 rounded-md">
+              <p className="font-medium mb-2">Select Users:</p>
+              {users.map((u) => (
+                <label key={u._id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    value={u._id}
+                    checked={selectedUsers.includes(u._id)}
+                    onChange={handleUserSelect}
+                  />
+                  {u.name}
+                </label>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition"
+          >
+            Send Notification
+          </button>
+        </form>
+
+        {status && (
+          <p className="mt-4 text-center font-medium">{status}</p>
         )}
-
-        {type === "multiple" && (
-          <div>
-            <p>Select Users:</p>
-            {users.map((u) => (
-              <label key={u._id}  >
-                <input
-                  type="checkbox"
-                  value={u._id}
-                  checked={selectedUsers.includes(u._id)}
-                  onChange={handleUserSelect}
-                />
-                {u.name}
-              </label>
-            ))}
-          </div>
-        )}
-
-        <button type="submit">Send Notification</button>
-      </form>
-
-      {status && <p>{status}</p>}
+      </div>
     </div>
   );
 }
